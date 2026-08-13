@@ -1,0 +1,24 @@
+name: Keep the API awake
+
+# Render's free tier sleeps the almadartek API after ~15 idle minutes, making
+# the first visit hang ~50s. This repo is PUBLIC so its scheduled minutes are
+# free and unthrottled by the private-repo quota — the same schedule inside the
+# main (private) repo only fired about once an hour.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sS -m 90 -o /dev/null -w "%{http_code}" https://almadartek-api.onrender.com/health || echo 000)
+            echo "attempt $i -> HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 15
+          done
+          echo "backend did not answer 200 (non-fatal)"
